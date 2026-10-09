@@ -51,6 +51,9 @@ springdoc:
     path: /swagger-ui.html
 
 management:
+  health:
+    mail:
+      enabled: false # uma queda do SMTP não deve derrubar o health check da aplicação
   endpoints:
     web:
       exposure:
