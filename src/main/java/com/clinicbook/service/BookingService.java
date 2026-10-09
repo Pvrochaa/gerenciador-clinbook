@@ -116,13 +116,14 @@ public class BookingService {
         }
 
         String email = req.client().email().trim().toLowerCase(Locale.ROOT);
-        Client client = clients.findByClinicIdAndEmail(c.getId(), email)
-                .orElseGet(() -> new Client(c.getId(), req.client().name().trim(), email, blankToNull(req.client().phone())));
-        client.setName(req.client().name().trim());
-        if (blankToNull(req.client().phone()) != null) {
-            client.setPhone(req.client().phone().trim());
+        String name = req.client().name().trim();
+        String phone = blankToNull(req.client().phone());
+        clients.insertIfAbsent(c.getId(), name, email, phone); // atômico: seguro com agendamentos simultâneos
+        Client client = clients.findByClinicIdAndEmail(c.getId(), email).orElseThrow();
+        client.setName(name);
+        if (phone != null) {
+            client.setPhone(phone);
         }
-        client = clients.save(client);
 
         // proteção contra "lotar a agenda": limite de consultas futuras por cliente, independente do IP
         long active = appointments.countByClientIdAndStatusAndStartAtAfter(client.getId(),
