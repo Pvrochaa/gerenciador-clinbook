@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class JwtServiceTest {
 
     private static JwtService serviceWith(String secret, long minutes) {
-        return new JwtService(new AppProperties("http://x", new AppProperties.Jwt(secret, minutes), null, null, null));
+        return new JwtService(new AppProperties("http://x", new AppProperties.Jwt(secret, minutes), null, null, null, null));
     }
 
     @Test

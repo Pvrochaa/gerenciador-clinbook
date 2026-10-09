@@ -34,6 +34,7 @@ public class SecurityConfig {
                         // catálogo: só o dono altera; atendente apenas consulta
                         .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/professionals/**").authenticated()
                         .requestMatchers("/api/services/**", "/api/professionals/**").hasRole("OWNER")
+                        .requestMatchers("/api/users/**").hasRole("OWNER")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);

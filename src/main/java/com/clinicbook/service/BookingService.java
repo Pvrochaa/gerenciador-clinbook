@@ -15,6 +15,7 @@ import com.clinicbook.repository.ServiceRepository;
 import com.clinicbook.web.dto.AppointmentDtos.*;
 import com.clinicbook.web.error.ApiException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -122,6 +123,14 @@ public class BookingService {
             client.setPhone(req.client().phone().trim());
         }
         client = clients.save(client);
+
+        // proteção contra "lotar a agenda": limite de consultas futuras por cliente, independente do IP
+        long active = appointments.countByClientIdAndStatusAndStartAtAfter(client.getId(),
+                AppointmentStatus.SCHEDULED, clock.instant());
+        if (active >= props.booking().maxActivePerClient()) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Limite de consultas agendadas atingido para este e-mail");
+        }
 
         Appointment appointment = new Appointment(c.getId(), professional, service, client, start,
                 start.plus(Duration.ofMinutes(service.getDurationMinutes())), newCancelToken());

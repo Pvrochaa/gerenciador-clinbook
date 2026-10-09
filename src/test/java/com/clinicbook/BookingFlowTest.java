@@ -44,7 +44,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
-@TestPropertySource(properties = "app.reminders.enabled=false") // o teste chama o dispatcher manualmente
+@TestPropertySource(properties = {
+        "app.reminders.enabled=false", // o teste chama o dispatcher manualmente
+        "app.rate-limit.enabled=false" // o limite é testado em RateLimitFilterTest; aqui todas as chamadas vêm do mesmo IP
+})
 class BookingFlowTest {
 
     @Container
@@ -195,6 +198,100 @@ class BookingFlowTest {
         // serviço da clínica A não pode ser usado na página pública da clínica B
         call(get("/api/public/" + b.slug + "/availability").param("serviceId", a.serviceId)
                 .param("professionalId", b.professionalId).param("date", bookableDate().toString()), 404);
+    }
+
+    @Test
+    void donoCriaAtendente_eAtendenteTemPermissoesLimitadas() throws Exception {
+        Setup s = setupClinic();
+        String email = "atendente-" + UUID.randomUUID().toString().substring(0, 8) + "@example.com";
+
+        JsonNode created = call(withBody(post("/api/users"),
+                java.util.Map.of("email", email, "password", "senha-segura-123"), s.token), 201);
+        assertThat(created.get("role").asText()).isEqualTo("ATTENDANT");
+        call(withBody(post("/api/users"),
+                java.util.Map.of("email", email, "password", "senha-segura-123"), s.token), 409);
+
+        String attToken = call(withBody(post("/api/auth/login"),
+                java.util.Map.of("email", email, "password", "senha-segura-123"), null), 200).get("token").asText();
+
+        // atendente consulta o catálogo e gerencia agenda...
+        call(get("/api/services").header("Authorization", "Bearer " + attToken), 200);
+        Instant from = Instant.now();
+        call(get("/api/appointments").header("Authorization", "Bearer " + attToken)
+                .param("from", from.toString()).param("to", from.plusSeconds(3600).toString()), 200);
+        // ...mas não altera catálogo nem usuários
+        call(withBody(post("/api/services"), java.util.Map.of("name", "X", "durationMinutes", 30), attToken), 403);
+        call(get("/api/users").header("Authorization", "Bearer " + attToken), 403);
+        call(withBody(post("/api/users"),
+                java.util.Map.of("email", "outro@example.com", "password", "senha-segura-123"), attToken), 403);
+
+        // dono lista e remove; o login do removido deixa de funcionar
+        assertThat(call(get("/api/users").header("Authorization", "Bearer " + s.token), 200).size()).isEqualTo(2);
+        call(delete("/api/users/" + created.get("id").asText()).header("Authorization", "Bearer " + s.token), 204);
+        call(withBody(post("/api/auth/login"),
+                java.util.Map.of("email", email, "password", "senha-segura-123"), null), 401);
+        // o dono não pode ser removido por essa rota
+        String ownerId = call(get("/api/users").header("Authorization", "Bearer " + s.token), 200).get(0).get("id").asText();
+        call(delete("/api/users/" + ownerId).header("Authorization", "Bearer " + s.token), 409);
+    }
+
+    @Test
+    void folgaBloqueiaHorariosEPodeSerRemovida() throws Exception {
+        Setup s = setupClinic();
+        LocalDate date = bookableDate();
+        JsonNode slots = availability(s, date).get("slots");
+        Instant blockStart = Instant.parse(slots.get(0).get("startsAt").asText());
+        String first = slots.get(0).get("startsAt").asText();
+
+        JsonNode off = call(withBody(post("/api/time-off"), java.util.Map.of("professionalId", s.professionalId,
+                "startAt", blockStart.toString(), "endAt", blockStart.plusSeconds(3600).toString(),
+                "reason", "Almoço"), s.token), 201);
+        assertThat(off.get("conflictingAppointments").asLong()).isZero();
+        assertThat(availability(s, date).toString()).doesNotContain(first);
+        call(withBody(post("/api/public/" + s.slug + "/appointments"), bookingBody(s, first), null), 409);
+
+        JsonNode listed = call(get("/api/time-off").header("Authorization", "Bearer " + s.token)
+                .param("from", blockStart.minusSeconds(60).toString())
+                .param("to", blockStart.plusSeconds(7200).toString()), 200);
+        assertThat(listed.size()).isEqualTo(1);
+
+        call(delete("/api/time-off/" + off.get("id").asText()).header("Authorization", "Bearer " + s.token), 204);
+        assertThat(availability(s, date).toString()).contains(first);
+
+        // validações e isolamento
+        call(withBody(post("/api/time-off"), java.util.Map.of("professionalId", s.professionalId,
+                "startAt", blockStart.plusSeconds(60).toString(), "endAt", blockStart.toString()), s.token), 400);
+        Setup other = setupClinic();
+        call(withBody(post("/api/time-off"), java.util.Map.of("professionalId", s.professionalId,
+                "startAt", blockStart.toString(), "endAt", blockStart.plusSeconds(60).toString()), other.token), 404);
+        call(delete("/api/time-off/" + off.get("id").asText()).header("Authorization", "Bearer " + other.token), 404);
+    }
+
+    @Test
+    void folgaSobreConsultaAgendadaInformaOConflito() throws Exception {
+        Setup s = setupClinic();
+        String slot = availability(s, bookableDate()).get("slots").get(0).get("startsAt").asText();
+        call(withBody(post("/api/public/" + s.slug + "/appointments"), bookingBody(s, slot), null), 201);
+        Instant start = Instant.parse(slot);
+
+        JsonNode off = call(withBody(post("/api/time-off"), java.util.Map.of("professionalId", s.professionalId,
+                "startAt", start.minusSeconds(600).toString(), "endAt", start.plusSeconds(600).toString()), s.token), 201);
+
+        assertThat(off.get("conflictingAppointments").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void clienteTemLimiteDeConsultasFuturasAgendadas() throws Exception {
+        Setup s = setupClinic();
+        JsonNode slots = availability(s, bookableDate()).get("slots");
+
+        // slots a cada 15 min e serviço de 30 min: índices 0, 2, 4 não se sobrepõem
+        for (int i : new int[]{0, 2, 4}) {
+            call(withBody(post("/api/public/" + s.slug + "/appointments"),
+                    bookingBody(s, slots.get(i).get("startsAt").asText()), null), 201);
+        }
+        call(withBody(post("/api/public/" + s.slug + "/appointments"),
+                bookingBody(s, slots.get(6).get("startsAt").asText()), null), 429);
     }
 
     @Test

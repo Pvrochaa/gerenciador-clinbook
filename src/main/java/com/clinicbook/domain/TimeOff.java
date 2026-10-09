@@ -40,6 +40,8 @@ public class TimeOff {
     }
 
     public UUID getId() { return id; }
+    public UUID getProfessionalId() { return professionalId; }
+    public String getReason() { return reason; }
     public Instant getStartAt() { return startAt; }
     public Instant getEndAt() { return endAt; }
 }

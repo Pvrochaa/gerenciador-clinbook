@@ -49,8 +49,8 @@ class AvailabilityServiceTest {
         // "agora" = segunda 2030-06-03 12:00 UTC, bem antes do dia testado
         Clock clock = Clock.fixed(Instant.parse("2030-06-03T12:00:00Z"), ZoneOffset.UTC);
         var props = new AppProperties("http://localhost", new AppProperties.Jwt("x".repeat(32), 60),
-                new AppProperties.Booking(15, 60, 180), new AppProperties.Mail("a@b.c"),
-                new AppProperties.Reminders(false, 1000, 10, 3));
+                new AppProperties.Booking(15, 60, 180, 3), new AppProperties.Mail("a@b.c"),
+                new AppProperties.Reminders(false, 1000, 10, 3), null);
         service = new AvailabilityService(workingHours, appointments, timeOffs, props, clock);
     }
 

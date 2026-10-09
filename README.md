@@ -83,6 +83,10 @@ Painel (header `Authorization: Bearer <jwt>`; o `clinic_id` vem do token, nunca 
 | PUT | `/api/professionals/{id}/working-hours` | dono |
 | GET | `/api/appointments?from=&to=` (ISO-8601 UTC, máx. 93 dias) | dono, atendente |
 | PATCH | `/api/appointments/{id}/status` | dono, atendente |
+| GET/POST | `/api/time-off` (`GET` exige `from` e `to`; `professionalId` opcional) | dono, atendente |
+| DELETE | `/api/time-off/{id}` | dono, atendente |
+| GET/POST | `/api/users` (POST cria atendente: `email` e `password`) | dono |
+| DELETE | `/api/users/{id}` (só atendentes) | dono |
 
 Público (sem login):
 
@@ -102,14 +106,21 @@ Regras:
 - Qualquer profissional pode atender qualquer serviço (ainda não existe vínculo serviço-profissional).
 - Cancelar pelo link é idempotente e cancela os lembretes pendentes.
 
+## Proteção contra abuso
+
+- **Limite por IP** (Bucket4j, em memória) nas rotas sem login, em categorias independentes: agendar (10/hora), cancelar (20/hora), consultar (120/min) e `/api/auth` (10/min). Excedido: `429` com `Retry-After`. Ajuste em `app.rate-limit.*`.
+- **Atrás de um proxy** (nginx, load balancer), todas as requisições chegam com o IP do proxy. Defina `RATE_LIMIT_TRUST_FORWARDED_FOR=true` **somente** se o proxy for confiável e sobrescrever o `X-Forwarded-For`; caso contrário, qualquer cliente forja o header e foge do limite.
+- O estado do limite fica na memória de cada instância: com várias instâncias, o limite efetivo é multiplicado por elas.
+- **Limite por cliente:** cada e-mail pode ter no máximo 3 consultas futuras agendadas por clínica (`app.booking.max-active-per-client`), o que impede lotar a agenda mesmo trocando de IP. Excedido: `429`.
+- Folgas (`time_off`) criadas sobre consultas já agendadas **não cancelam** as consultas; a resposta informa `conflictingAppointments` para a clínica tratar.
+
 ## Lembretes
 
 Ao agendar, são criados dois registros em `reminders`: `CONFIRMATION` (enviado já) e `REMINDER_24H` (24h antes, se ainda houver tempo). Um job a cada 30 s envia os vencidos. Cada lote é travado com `FOR UPDATE SKIP LOCKED`, então rodar várias instâncias não duplica e-mails. Se o envio falhar, tenta de novo com espera crescente (5, 10 min) e marca `FAILED` na 3ª falha. Consulta cancelada ou já iniciada não recebe lembrete.
 
 ## Limitações conhecidas
 
-- Não há endpoint para criar usuários **atendente** (o perfil existe e é aplicado, mas só o dono é criado no cadastro da clínica).
-- `time_off` é considerado na disponibilidade, mas ainda não tem endpoints de gestão.
-- Os endpoints públicos não têm limite de requisições (rate limit) nem CAPTCHA; antes de expor na internet, coloque um limitador no proxy ou na aplicação.
+- O JWT é stateless: remover um atendente impede novos logins, mas o token já emitido continua válido até expirar (`JWT_EXPIRATION_MINUTES`, padrão 480). Reduza o prazo se isso for um risco para você.
+- Sem CAPTCHA nos endpoints públicos.
 - O link de cancelamento aponta para uma página (`/cancelar.html`) que pede confirmação e então chama o `DELETE`.
 - Sem recuperação de senha.

@@ -23,6 +23,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID> 
                                       @Param("status") AppointmentStatus status,
                                       @Param("from") Instant from, @Param("to") Instant to);
 
+    long countByClientIdAndStatusAndStartAtAfter(UUID clientId, AppointmentStatus status, Instant after);
+
     @EntityGraph(attributePaths = {"professional", "service", "client"})
     @Query("""
             select a from Appointment a
