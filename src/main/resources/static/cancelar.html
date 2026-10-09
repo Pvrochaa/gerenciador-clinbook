@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Cancelar consulta</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#5b6675; --danger:#b42318; --border:#d8dde5; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#10151b; --card:#18202a; --text:#e8edf3; --muted:#9aa6b5; --danger:#f97066; --border:#2b3643; }
+  }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+  main { max-width:480px; margin:48px auto; padding:0 16px; }
+  section { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+  h1 { font-size:1.3rem; margin-top:0; }
+  button { font:inherit; cursor:pointer; padding:10px 16px; border-radius:8px; border:0; background:var(--danger); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Cancelar consulta</h1>
+    <p id="text" class="muted">Tem certeza de que deseja cancelar esta consulta?</p>
+    <button id="btn">Sim, cancelar consulta</button>
+  </section>
+</main>
+<script>
+const token = new URLSearchParams(location.search).get('token');
+const text = document.getElementById('text'), btn = document.getElementById('btn');
+if (!token) { text.textContent = 'Link inválido.'; btn.hidden = true; }
+btn.addEventListener('click', async () => {
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/public/appointments/' + encodeURIComponent(token), { method: 'DELETE' });
+    if (r.ok) { text.textContent = 'Consulta cancelada. Você pode agendar outro horário quando quiser.'; btn.hidden = true; return; }
+    let detail = 'Não foi possível cancelar.';
+    try { detail = (await r.json()).detail || detail; } catch (_) {}
+    text.textContent = detail; btn.disabled = false;
+  } catch (e) { text.textContent = 'Falha de conexão. Tente novamente.'; btn.disabled = false; }
+});
+</script>
+</body>
+</html>

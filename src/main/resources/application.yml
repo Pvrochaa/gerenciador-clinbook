@@ -1,0 +1,57 @@
+spring:
+  application:
+    name: clinicbook
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/clinicbook}
+    username: ${DB_USER:clinicbook}
+    password: ${DB_PASSWORD:clinicbook}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+  mail:
+    host: ${MAIL_HOST:sandbox.smtp.mailtrap.io}
+    port: ${MAIL_PORT:2525}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+
+server:
+  port: ${PORT:8080}
+
+app:
+  public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
+  jwt:
+    # mínimo de 32 caracteres; defina JWT_SECRET em qualquer ambiente real
+    secret: ${JWT_SECRET:dev-only-secret-change-me-dev-only-secret-change-me}
+    expiration-minutes: ${JWT_EXPIRATION_MINUTES:480}
+  booking:
+    slot-step-minutes: 15
+    min-notice-minutes: 60
+    max-days-ahead: 180
+  mail:
+    from: ${MAIL_FROM:no-reply@clinicbook.local}
+  reminders:
+    enabled: true
+    poll-interval-ms: 30000
+    batch-size: 50
+    max-attempts: 3
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
