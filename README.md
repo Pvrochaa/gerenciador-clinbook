@@ -36,6 +36,7 @@ cp .env.example .env        # preencha JWT_SECRET, DB_PASSWORD e as credenciais 
 docker compose up --build
 ```
 
+- **Painel da clínica:** <http://localhost:8080/painel> (cadastre a clínica na primeira tela ou entre com a conta do dono)
 - API: <http://localhost:8080>
 - Swagger: <http://localhost:8080/swagger-ui.html>
 - Página pública de uma clínica: `http://localhost:8080/c/{slug}`
@@ -61,6 +62,17 @@ Os testes automatizados **não** usam o Mailtrap: o `JavaMailSender` é substitu
 
 - Testes unitários (JUnit 5 + Mockito): cálculo de disponibilidade, transições de status e JWT.
 - `BookingFlowTest` sobe um PostgreSQL real com Testcontainers e cobre: agendar, conflito de horário, reservas concorrentes, cancelamento por link, envio de lembretes, isolamento entre clínicas e autenticação. **Precisa de Docker**; sem Docker ele é pulado.
+
+## Painel da clínica
+
+Interface web em `/painel` (arquivos estáticos em `src/main/resources/static/painel.*`, JavaScript puro, sem etapa de build):
+
+- **Agenda** por dia, com filtro por profissional; cancelar, marcar como concluída ou falta.
+- **Serviços** e **Profissionais** (dono): cadastro, edição, remoção e editor de horários de trabalho por dia da semana.
+- **Folgas e bloqueios**, com aviso quando o bloqueio cobre consultas já agendadas.
+- **Equipe** (dono): criar e remover atendentes.
+
+Os horários aparecem no fuso da clínica (a API continua em UTC). O token JWT fica em `sessionStorage` (some ao fechar a aba) e todo texto vindo da API é inserido como texto, nunca como HTML. Esconder botões por perfil é só conveniência: quem autoriza é o servidor.
 
 ## Modelo de dados
 
@@ -124,3 +136,4 @@ Ao agendar, são criados dois registros em `reminders`: `CONFIRMATION` (enviado 
 - Sem CAPTCHA nos endpoints públicos.
 - O link de cancelamento aponta para uma página (`/cancelar.html`) que pede confirmação e então chama o `DELETE`.
 - Sem recuperação de senha.
+- O painel não tem teste automatizado de interface; foi verificado manualmente num navegador (Chrome) e o JS não passa por lint.

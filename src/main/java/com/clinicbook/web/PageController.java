@@ -7,6 +7,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class PageController {
 
+    @GetMapping("/painel")
+    public String panelPage() {
+        return "forward:/painel.html";
+    }
+
     @GetMapping("/c/{slug}")
     public String bookingPage() {
         return "forward:/book.html";

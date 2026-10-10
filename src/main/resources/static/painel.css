@@ -1,0 +1,65 @@
+:root {
+  --bg:#f6f7f9; --card:#fff; --text:#1c2430; --muted:#5b6675; --accent:#0f766e; --accent-ink:#fff;
+  --border:#d8dde5; --danger:#b42318; --ok:#067647; --warn:#b54708;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:#10151b; --card:#18202a; --text:#e8edf3; --muted:#9aa6b5; --accent:#2dd4bf; --accent-ink:#04201d;
+    --border:#2b3643; --danger:#f97066; --ok:#47cd89; --warn:#fdb022;
+  }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui, sans-serif; }
+[hidden] { display:none !important; }
+h1 { font-size:1.3rem; margin:0; }
+h2 { font-size:1.1rem; margin:0 0 12px; }
+h3 { font-size:1rem; margin:0 0 8px; }
+.muted { color:var(--muted); font-size:.9rem; }
+a { color:var(--accent); }
+
+header.top { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between;
+  padding:12px 16px; background:var(--card); border-bottom:1px solid var(--border); }
+nav.tabs { display:flex; gap:4px; flex-wrap:wrap; padding:8px 16px 0; max-width:960px; margin:0 auto; }
+nav.tabs button { border-radius:8px 8px 0 0; border-bottom:0; background:transparent; }
+nav.tabs button[aria-current="page"] { background:var(--card); font-weight:600; border-color:var(--border); }
+main { max-width:960px; margin:0 auto; padding:0 16px 48px; }
+.panel { background:var(--card); border:1px solid var(--border); border-radius:0 12px 12px 12px; padding:16px; }
+.auth { max-width:420px; margin:32px auto; padding:0 16px; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; margin-bottom:16px; }
+
+label { display:block; font-size:.9rem; margin:10px 0 4px; }
+input, select { width:100%; padding:9px 10px; font:inherit; color:var(--text); background:var(--bg);
+  border:1px solid var(--border); border-radius:8px; }
+input[type=time], input[type=date] { width:auto; }
+button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--bg);
+  color:var(--text); padding:8px 12px; }
+button.primary { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:600; }
+button.danger { color:var(--danger); }
+button.small { padding:4px 8px; font-size:.85rem; }
+button:disabled { opacity:.5; cursor:not-allowed; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; }
+.row > * { flex:0 1 auto; }
+.row .grow { flex:1 1 200px; }
+.toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+.list > * + * { border-top:1px solid var(--border); }
+.item { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; justify-content:space-between; padding:10px 0; }
+.item .main { flex:1 1 260px; min-width:0; }
+.item .main strong { overflow-wrap:anywhere; }
+.actions { display:flex; gap:6px; flex-wrap:wrap; }
+.badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:.8rem; border:1px solid var(--border); }
+.badge.SCHEDULED { color:var(--accent); border-color:var(--accent); }
+.badge.COMPLETED { color:var(--ok); border-color:var(--ok); }
+.badge.NO_SHOW { color:var(--warn); border-color:var(--warn); }
+.badge.CANCELLED { color:var(--muted); text-decoration:line-through; }
+.time { font-variant-numeric:tabular-nums; font-weight:600; min-width:6.5em; }
+.empty { color:var(--muted); padding:16px 0; }
+.err { color:var(--danger); margin:8px 0 0; }
+.hours-day { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:6px 0; border-top:1px solid var(--border); }
+.hours-day .dname { width:5.5em; font-weight:600; }
+.win { display:inline-flex; gap:4px; align-items:center; }
+
+#toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); max-width:90vw; padding:10px 16px;
+  background:var(--text); color:var(--bg); border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,.3); z-index:10; }
+#toast.error { background:var(--danger); color:#fff; }

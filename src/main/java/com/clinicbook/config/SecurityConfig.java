@@ -29,6 +29,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/api/public/**").permitAll()
                         .requestMatchers("/c/**", "/book.html", "/cancelar.html", "/error").permitAll()
+                        // painel: só arquivos estáticos; os dados continuam protegidos pelo JWT em /api/**
+                        .requestMatchers("/painel", "/painel.html", "/painel.css", "/painel.js", "/favicon.ico").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // catálogo: só o dono altera; atendente apenas consulta

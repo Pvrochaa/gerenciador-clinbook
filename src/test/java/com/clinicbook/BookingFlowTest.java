@@ -295,6 +295,25 @@ class BookingFlowTest {
     }
 
     @Test
+    void usuarioLogadoConsultaOsDadosDaPropriaClinica() throws Exception {
+        Setup s = setupClinic();
+
+        JsonNode clinic = call(get("/api/clinic").header("Authorization", "Bearer " + s.token), 200);
+
+        assertThat(clinic.get("slug").asText()).isEqualTo(s.slug);
+        assertThat(clinic.get("timezone").asText()).isEqualTo("America/Sao_Paulo");
+        call(get("/api/clinic"), 401);
+    }
+
+    @Test
+    void arquivosEstaticosDoPainelSaoPublicos_mas_osDadosNao() throws Exception {
+        mvc.perform(get("/painel.html")).andExpect(status().isOk());
+        mvc.perform(get("/painel.js")).andExpect(status().isOk());
+        mvc.perform(get("/painel.css")).andExpect(status().isOk());
+        mvc.perform(get("/painel")).andExpect(status().isOk());
+    }
+
+    @Test
     void painelExigeJwtValido() throws Exception {
         call(get("/api/services"), 401);
         call(get("/api/services").header("Authorization", "Bearer lixo"), 401);
