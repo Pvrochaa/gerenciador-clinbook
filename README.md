@@ -1,139 +1,142 @@
 # ClinicBook
 
-Sistema de agendamento e lembretes por e-mail para clínicas. Cada clínica tem sua página pública de agendamento, seus serviços, profissionais e horários de trabalho; o cliente agenda sem login e cancela por um link.
+Appointment scheduling and email reminders for clinics. Each clinic gets a public booking page, its own services, professionals and working hours. Clients book without logging in and cancel through a link.
 
-## Escopo
+> The user interface, API error messages and emails are in Brazilian Portuguese.
 
-**Dentro:** cadastro da clínica, serviços, profissionais e horários de trabalho, página pública de agendamento, cancelamento por link e lembretes por e-mail.
+## Scope
 
-**Fora (por enquanto):** pagamentos, SMS e prontuários.
+**In:** clinic registration, services, professionals and working hours, public booking page, cancellation by link, and email reminders.
 
-## Dados pessoais e privacidade
+**Out (for now):** payments, SMS and medical records.
 
-O sistema **não trata dados de saúde**. De propósito, guarda apenas:
+## Personal data and privacy
 
-| Dado | Onde |
+The system **does not handle health data**, on purpose. It only stores:
+
+| Data | Where |
 |---|---|
-| Nome, e-mail e telefone do cliente | `clients` |
-| Horário da consulta (início e fim), serviço e profissional | `appointments` |
-| E-mail e hash da senha de quem opera a clínica | `users` |
+| Client name, email and phone | `clients` |
+| Appointment time (start and end), service and professional | `appointments` |
+| Email and password hash of the people operating the clinic | `users` |
 
-Consequências para quem for evoluir o projeto:
+What this means for anyone extending the project:
 
-- **Não adicione** campos de queixa, sintomas, diagnóstico, observações clínicas, anexos ou histórico médico. Isso exige outro nível de proteção (LGPD, dados sensíveis) e está fora de escopo.
-- O **nome do serviço** aparece na consulta e no e-mail. Evite nomes que revelem condição de saúde (prefira "Consulta" a "Tratamento de X"), porque o e-mail trafega por terceiros.
-- O e-mail de lembrete contém nome, serviço, profissional, horário e o link de cancelamento. O link é um token aleatório de 256 bits: **quem tem o link cancela a consulta**, então ele não deve ser compartilhado.
-- Senhas são guardadas com BCrypt. Nenhum dado pessoal vai para logs.
+- **Do not add** fields for complaints, symptoms, diagnosis, clinical notes, attachments or medical history. That requires a different level of protection (LGPD, sensitive data) and is out of scope.
+- The **service name** appears in the appointment and in the email. Avoid names that reveal a health condition (prefer "Consultation" over "Treatment for X"), because emails travel through third parties.
+- The reminder email contains the client's name, service, professional, time and the cancellation link. The link is a random 256-bit token: **anyone who has the link can cancel the appointment**, so it must not be shared.
+- Passwords are stored with BCrypt. No personal data is written to logs.
 
 ## Stack
 
-Java 21, Spring Boot 3.4, Spring Security com JWT (jjwt), Spring Data JPA, PostgreSQL 16, Flyway, springdoc (Swagger), Spring Mail, JUnit 5, Mockito e Testcontainers. Execução com Docker Compose.
+Java 21, Spring Boot 3.4, Spring Security with JWT (jjwt), Spring Data JPA, PostgreSQL 16, Flyway, springdoc (Swagger), Spring Mail, JUnit 5, Mockito and Testcontainers. Runs with Docker Compose.
 
-## Como rodar
+## Running it
 
 ```bash
-cp .env.example .env        # preencha JWT_SECRET, DB_PASSWORD e as credenciais do Mailtrap
+cp .env.example .env        # fill in JWT_SECRET, DB_PASSWORD and your Mailtrap credentials
 docker compose up --build
 ```
 
-- **Painel da clínica:** <http://localhost:8080/painel> (cadastre a clínica na primeira tela ou entre com a conta do dono)
+- **Clinic dashboard:** <http://localhost:8080/painel> (register a clinic on the first screen, or sign in with the owner account)
 - API: <http://localhost:8080>
 - Swagger: <http://localhost:8080/swagger-ui.html>
-- Página pública de uma clínica: `http://localhost:8080/c/{slug}`
+- A clinic's public page: `http://localhost:8080/c/{slug}`
 
-Para rodar só o banco e a aplicação pelo Maven:
+To run only the database in Docker and the application through Maven:
 
 ```bash
 docker compose up -d db
 ./mvnw spring-boot:run
 ```
 
-### E-mails (Mailtrap)
+### Email (Mailtrap)
 
-Em `.env`, use as credenciais SMTP do seu inbox no Mailtrap (`MAIL_USERNAME` e `MAIL_PASSWORD`). Nada é entregue de verdade: tudo cai no inbox do Mailtrap. Para um serviço real depois, basta trocar `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` e `MAIL_FROM`, sem mudar código.
+In `.env`, use the SMTP credentials of your Mailtrap sandbox inbox (`MAIL_USERNAME` and `MAIL_PASSWORD`). Nothing is delivered for real: everything lands in the Mailtrap inbox. To switch to a real email service later, just change `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and `MAIL_FROM`; no code changes are needed.
 
-Os testes automatizados **não** usam o Mailtrap: o `JavaMailSender` é substituído por um mock.
+The automated tests do **not** use Mailtrap: `JavaMailSender` is replaced by a mock.
 
-## Testes
+## Tests
 
 ```bash
 ./mvnw test
 ```
 
-- Testes unitários (JUnit 5 + Mockito): cálculo de disponibilidade, transições de status e JWT.
-- `BookingFlowTest` sobe um PostgreSQL real com Testcontainers e cobre: agendar, conflito de horário, reservas concorrentes, cancelamento por link, envio de lembretes, isolamento entre clínicas e autenticação. **Precisa de Docker**; sem Docker ele é pulado.
+- Unit tests (JUnit 5 + Mockito): availability calculation, status transitions, JWT and rate limiting.
+- `BookingFlowTest` starts a real PostgreSQL with Testcontainers and covers: booking, slot conflicts, concurrent bookings, cancellation by link, reminder delivery, isolation between clinics, attendant management, time off and authentication. It **requires Docker**; without Docker it is skipped. CI runs it on every push.
 
-## Painel da clínica
+## Clinic dashboard
 
-Interface web em `/painel` (arquivos estáticos em `src/main/resources/static/painel.*`, JavaScript puro, sem etapa de build):
+A web interface at `/painel` (static files in `src/main/resources/static/painel.*`, plain JavaScript, no build step):
 
-- **Agenda** por dia, com filtro por profissional; cancelar, marcar como concluída ou falta.
-- **Serviços** e **Profissionais** (dono): cadastro, edição, remoção e editor de horários de trabalho por dia da semana.
-- **Folgas e bloqueios**, com aviso quando o bloqueio cobre consultas já agendadas.
-- **Equipe** (dono): criar e remover atendentes.
+- **Agenda** by day, filterable by professional; cancel an appointment or mark it as completed or no-show.
+- **Services** and **Professionals** (owner): create, edit, remove, and a per-weekday working-hours editor.
+- **Time off and blocks**, with a warning when a block covers appointments that are already booked.
+- **Team** (owner): create and remove attendants.
 
-Os horários aparecem no fuso da clínica (a API continua em UTC). O token JWT fica em `sessionStorage` (some ao fechar a aba) e todo texto vindo da API é inserido como texto, nunca como HTML. Esconder botões por perfil é só conveniência: quem autoriza é o servidor.
+Times are shown in the clinic's time zone (the API itself stays in UTC). The JWT is kept in `sessionStorage` (cleared when the tab closes) and all text coming from the API is inserted as text, never as HTML. Hiding buttons by role is only a convenience: the server does the authorization.
 
-## Modelo de dados
+## Data model
 
-Todas as tabelas levam `clinic_id`. Instantes (`start_at`, `end_at`, `send_at`...) são `timestamptz`, armazenados em UTC. Os **horários de trabalho** são hora local da clínica (`working_hours.start_time`/`end_time`, com `day_of_week` ISO: 1 = segunda ... 7 = domingo) e são convertidos para UTC usando `clinics.timezone`, o que mantém o expediente correto em mudanças de horário de verão.
+Every table carries `clinic_id`. Instants (`start_at`, `end_at`, `send_at`, ...) are `timestamptz`, stored in UTC. **Working hours** are the clinic's local wall-clock time (`working_hours.start_time`/`end_time`, with ISO `day_of_week`: 1 = Monday ... 7 = Sunday) and are converted to UTC using `clinics.timezone`, which keeps the schedule correct across daylight-saving changes.
 
-Tabelas: `clinics`, `users`, `services`, `professionals`, `working_hours`, `time_off`, `clients`, `appointments`, `reminders`. Migrações em [src/main/resources/db/migration](src/main/resources/db/migration).
+Tables: `clinics`, `users`, `services`, `professionals`, `working_hours`, `time_off`, `clients`, `appointments`, `reminders`. Migrations are in [src/main/resources/db/migration](src/main/resources/db/migration).
 
-Um profissional nunca tem duas consultas `SCHEDULED` sobrepostas: além de checar a disponibilidade, o banco garante isso com uma *exclusion constraint* (`btree_gist`), então reservas simultâneas do mesmo horário resultam em uma criada e as demais com `409`.
+A professional never has two overlapping `SCHEDULED` appointments: besides checking availability, the database enforces it with an *exclusion constraint* (`btree_gist`), so simultaneous bookings of the same slot result in one success and `409` for the rest.
 
 ## API
 
-Painel (header `Authorization: Bearer <jwt>`; o `clinic_id` vem do token, nunca da requisição):
+Dashboard (header `Authorization: Bearer <jwt>`; `clinic_id` comes from the token, never from the request):
 
-| Método | Rota | Perfil |
+| Method | Route | Role |
 |---|---|---|
-| POST | `/api/auth/register-clinic` | público |
-| POST | `/api/auth/login` | público |
-| GET/POST/PUT/DELETE | `/api/services`, `/api/services/{id}` | leitura: qualquer; escrita: dono |
-| GET/POST/PUT/DELETE | `/api/professionals`, `/api/professionals/{id}` | leitura: qualquer; escrita: dono |
-| PUT | `/api/professionals/{id}/working-hours` | dono |
-| GET | `/api/appointments?from=&to=` (ISO-8601 UTC, máx. 93 dias) | dono, atendente |
-| PATCH | `/api/appointments/{id}/status` | dono, atendente |
-| GET/POST | `/api/time-off` (`GET` exige `from` e `to`; `professionalId` opcional) | dono, atendente |
-| DELETE | `/api/time-off/{id}` | dono, atendente |
-| GET/POST | `/api/users` (POST cria atendente: `email` e `password`) | dono |
-| DELETE | `/api/users/{id}` (só atendentes) | dono |
+| POST | `/api/auth/register-clinic` | public |
+| POST | `/api/auth/login` | public |
+| GET | `/api/clinic` | any |
+| GET/POST/PUT/DELETE | `/api/services`, `/api/services/{id}` | read: any; write: owner |
+| GET/POST/PUT/DELETE | `/api/professionals`, `/api/professionals/{id}` | read: any; write: owner |
+| PUT | `/api/professionals/{id}/working-hours` | owner |
+| GET | `/api/appointments?from=&to=` (ISO-8601 UTC, max 93 days) | owner, attendant |
+| PATCH | `/api/appointments/{id}/status` | owner, attendant |
+| GET/POST | `/api/time-off` (`GET` requires `from` and `to`; `professionalId` optional) | owner, attendant |
+| DELETE | `/api/time-off/{id}` | owner, attendant |
+| GET/POST | `/api/users` (POST creates an attendant: `email` and `password`) | owner |
+| DELETE | `/api/users/{id}` (attendants only) | owner |
 
-Público (sem login):
+Public (no login):
 
-| Método | Rota |
+| Method | Route |
 |---|---|
-| GET | `/api/public/{slug}` e `/api/public/{slug}/services` |
+| GET | `/api/public/{slug}` and `/api/public/{slug}/services` |
 | GET | `/api/public/{slug}/professionals` |
 | GET | `/api/public/{slug}/availability?serviceId=&professionalId=&date=YYYY-MM-DD` |
 | POST | `/api/public/{slug}/appointments` |
 | DELETE | `/api/public/appointments/{cancelToken}` |
 
-Regras:
+Rules:
 
-- `DELETE` de serviço/profissional é lógico (`active = false`), para preservar o histórico de consultas.
-- Status: `SCHEDULED` pode ir para `CANCELLED`, `COMPLETED` ou `NO_SHOW`; os demais são finais. `COMPLETED` e `NO_SHOW` só depois do início da consulta.
-- Disponibilidade: janelas do dia, em passos de 15 min, menos consultas agendadas e folgas (`time_off`), com antecedência mínima de 60 min e até 180 dias à frente (`app.booking.*` em `application.yml`).
-- Qualquer profissional pode atender qualquer serviço (ainda não existe vínculo serviço-profissional).
-- Cancelar pelo link é idempotente e cancela os lembretes pendentes.
+- `DELETE` on a service or professional is a soft delete (`active = false`), so appointment history is preserved.
+- Status: `SCHEDULED` can move to `CANCELLED`, `COMPLETED` or `NO_SHOW`; the others are final. `COMPLETED` and `NO_SHOW` are only allowed after the appointment has started.
+- Availability: the day's working windows in 15-minute steps, minus booked appointments and time off (`time_off`), with a 60-minute minimum notice and up to 180 days ahead (`app.booking.*` in `application.yml`).
+- Any professional can perform any service (there is no service-professional link yet).
+- Cancelling through the link is idempotent and cancels pending reminders.
 
-## Proteção contra abuso
+## Abuse protection
 
-- **Limite por IP** (Bucket4j, em memória) nas rotas sem login, em categorias independentes: agendar (10/hora), cancelar (20/hora), consultar (120/min) e `/api/auth` (10/min). Excedido: `429` com `Retry-After`. Ajuste em `app.rate-limit.*`.
-- **Atrás de um proxy** (nginx, load balancer), todas as requisições chegam com o IP do proxy. Defina `RATE_LIMIT_TRUST_FORWARDED_FOR=true` **somente** se o proxy for confiável e sobrescrever o `X-Forwarded-For`; caso contrário, qualquer cliente forja o header e foge do limite.
-- O estado do limite fica na memória de cada instância: com várias instâncias, o limite efetivo é multiplicado por elas.
-- **Limite por cliente:** cada e-mail pode ter no máximo 3 consultas futuras agendadas por clínica (`app.booking.max-active-per-client`), o que impede lotar a agenda mesmo trocando de IP. Excedido: `429`.
-- Folgas (`time_off`) criadas sobre consultas já agendadas **não cancelam** as consultas; a resposta informa `conflictingAppointments` para a clínica tratar.
+- **Per-IP rate limit** (Bucket4j, in memory) on the routes that need no login, in independent categories: booking (10/hour), cancelling (20/hour), browsing (120/min) and `/api/auth` (10/min). When exceeded: `429` with `Retry-After`. Tune it in `app.rate-limit.*`.
+- **Behind a proxy** (nginx, load balancer), every request arrives with the proxy's IP. Set `RATE_LIMIT_TRUST_FORWARDED_FOR=true` **only** if the proxy is trusted and overwrites `X-Forwarded-For`; otherwise any client can forge the header and escape the limit.
+- The limiter state lives in each instance's memory: with several instances, the effective limit is multiplied by the number of instances.
+- **Per-client limit:** each email can have at most 3 future scheduled appointments per clinic (`app.booking.max-active-per-client`), which prevents filling up a clinic's agenda even when switching IPs. When exceeded: `429`.
+- Time off created over already-booked appointments does **not** cancel them; the response reports `conflictingAppointments` so the clinic can handle it.
 
-## Lembretes
+## Reminders
 
-Ao agendar, são criados dois registros em `reminders`: `CONFIRMATION` (enviado já) e `REMINDER_24H` (24h antes, se ainda houver tempo). Um job a cada 30 s envia os vencidos. Cada lote é travado com `FOR UPDATE SKIP LOCKED`, então rodar várias instâncias não duplica e-mails. Se o envio falhar, tenta de novo com espera crescente (5, 10 min) e marca `FAILED` na 3ª falha. Consulta cancelada ou já iniciada não recebe lembrete.
+When an appointment is booked, two rows are created in `reminders`: `CONFIRMATION` (sent right away) and `REMINDER_24H` (24h before, if there is still time). A job runs every 30 s and sends the ones that are due. Each batch is locked with `FOR UPDATE SKIP LOCKED`, so running several instances does not duplicate emails. If sending fails, it retries with increasing delay (5, 10 min) and marks the reminder `FAILED` on the 3rd failure. A cancelled or already-started appointment gets no reminder.
 
-## Limitações conhecidas
+## Known limitations
 
-- O JWT é stateless: remover um atendente impede novos logins, mas o token já emitido continua válido até expirar (`JWT_EXPIRATION_MINUTES`, padrão 480). Reduza o prazo se isso for um risco para você.
-- Sem CAPTCHA nos endpoints públicos.
-- O link de cancelamento aponta para uma página (`/cancelar.html`) que pede confirmação e então chama o `DELETE`.
-- Sem recuperação de senha.
-- O painel não tem teste automatizado de interface; foi verificado manualmente num navegador (Chrome) e o JS não passa por lint.
+- The JWT is stateless: removing an attendant prevents new logins, but a token that was already issued stays valid until it expires (`JWT_EXPIRATION_MINUTES`, default 480). Lower it if this is a risk for you.
+- No CAPTCHA on the public endpoints.
+- The cancellation link points to a page (`/cancelar.html`) that asks for confirmation and then calls `DELETE`.
+- No password recovery.
+- The dashboard has no automated UI tests; it was checked manually in a browser (Chrome) and the JS is not linted.
